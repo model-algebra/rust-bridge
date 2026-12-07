@@ -1,0 +1,10 @@
+[package]
+name = "rust-bridge"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+model-algebra-common = { version = "0.1.0", path = "../common-rust" }
+regex = "1.13.2"
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+thiserror = "2.0.21"

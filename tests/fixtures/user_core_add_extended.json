@@ -1,0 +1,78 @@
+{
+	"metadata": {
+		"name": "User",
+		"version": "1.0.0"
+	},
+	"fields": [
+		{
+			"name": "id",
+			"type": "integer",
+			"description": "Main index",
+			"constraints": {
+				"primaryKey": true,
+				"nullable": false
+			}
+		},
+		{
+			"name": "userName",
+			"type": "string",
+			"description": "Login name",
+			"constraints": {
+				"nullable": false
+			}
+		},
+		{
+			"name": "firstName",
+			"type": "string",
+			"description": "First name",
+			"constraints": {
+				"nullable": false
+			}
+		},
+		{
+			"name": "secondName",
+			"type": "string",
+			"description": "Second name"
+		},
+		{
+			"name": "birthdate",
+			"type": "date",
+			"description": "Birth date"
+		},
+		{
+			"name": "fatherName",
+			"type": "string",
+			"description": "Father name"
+		},
+		{
+			"name": "address",
+			"type": "string",
+			"description": "Address"
+		},
+		{
+			"name": "phone",
+			"type": "string",
+			"description": "Phone number in E.164 format",
+			"constraints": {
+				"regex": "^\\+?[1-9]\\d{1,14}$"
+			}
+		},
+		{
+			"name": "hairColor",
+			"type": "string",
+			"description": "Hair color",
+			"constraints": {
+				"enum": ["black", "brown", "blonde", "red", "auburn", "gray", "white"]
+			}
+		},
+		{
+			"name": "height",
+			"type": "number",
+			"description": "Height in centimeters",
+			"constraints": {
+				"min": 50,
+				"max": 272
+			}
+		}
+	]
+}
