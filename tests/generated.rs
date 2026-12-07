@@ -116,21 +116,76 @@ mod tests {
 #[test]
 fn generated_code_compiles_and_works() {
     let item = Model::from_json(&item()).unwrap();
-    let examples = ModelSet::from_json(&[read("user_core_add_extended.json"), read("all_types_model.json"), read("person_search_model.json")]).unwrap();
-    let shop: Vec<Value> = ["user", "delivery_type", "discount", "product", "order"].iter().map(|n| read(&format!("shop_database/{n}.json"))).collect();
-    let exact = RustBridgeOptions { decimal: DecimalType::String, uuid: UuidType::Uuid, derives: vec!["Default".into()], validate: true, builder: true, ..Default::default() };
+    let examples = ModelSet::from_json(&[
+        read("user_core_add_extended.json"),
+        read("all_types_model.json"),
+        read("person_search_model.json"),
+    ])
+    .unwrap();
+    let shop: Vec<Value> = ["user", "delivery_type", "discount", "product", "order"]
+        .iter()
+        .map(|n| read(&format!("shop_database/{n}.json")))
+        .collect();
+    let exact = RustBridgeOptions {
+        decimal: DecimalType::String,
+        uuid: UuidType::Uuid,
+        derives: vec!["Default".into()],
+        validate: true,
+        builder: true,
+        ..Default::default()
+    };
     let modules = [
         ("item", RustBridge::default().to_target(&item).unwrap()),
-        ("string_dates", RustBridge::new(RustBridgeOptions { dates: DateTypes::String, ..Default::default() }).to_target(&item).unwrap()),
-        ("examples", RustSetBridge::default().to_target(&examples).unwrap()),
-        ("exact", RustSetBridge::new(RustBridgeOptions { derives: vec![], ..exact }).to_target(&examples).unwrap()),
-        ("shop", RustSetBridge::default().to_target(&ModelSet::from_json(&shop).unwrap()).unwrap()),
-        ("user_extended", RustBridge::default().to_target(&Model::from_json(&read("user_extended_model.json")).unwrap()).unwrap()),
-        ("user_core", RustBridge::new(RustBridgeOptions { builder: false, validate: false, ..Default::default() }).to_target(&Model::from_json(&read("user_core_model.json")).unwrap()).unwrap()),
+        (
+            "string_dates",
+            RustBridge::new(RustBridgeOptions {
+                dates: DateTypes::String,
+                ..Default::default()
+            })
+            .to_target(&item)
+            .unwrap(),
+        ),
+        (
+            "examples",
+            RustSetBridge::default().to_target(&examples).unwrap(),
+        ),
+        (
+            "exact",
+            RustSetBridge::new(RustBridgeOptions {
+                derives: vec![],
+                ..exact
+            })
+            .to_target(&examples)
+            .unwrap(),
+        ),
+        (
+            "shop",
+            RustSetBridge::default()
+                .to_target(&ModelSet::from_json(&shop).unwrap())
+                .unwrap(),
+        ),
+        (
+            "user_extended",
+            RustBridge::default()
+                .to_target(&Model::from_json(&read("user_extended_model.json")).unwrap())
+                .unwrap(),
+        ),
+        (
+            "user_core",
+            RustBridge::new(RustBridgeOptions {
+                builder: false,
+                validate: false,
+                ..Default::default()
+            })
+            .to_target(&Model::from_json(&read("user_core_model.json")).unwrap())
+            .unwrap(),
+        ),
     ];
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("generated-check");
     std::fs::create_dir_all(dir.join("src")).unwrap();
-    std::fs::write(dir.join("Cargo.toml"), r#"[package]
+    std::fs::write(
+        dir.join("Cargo.toml"),
+        r#"[package]
 name = "generated-check"
 version = "0.1.0"
 edition = "2024"
@@ -141,7 +196,9 @@ regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 uuid = { version = "1", features = ["serde"] }
-"#).unwrap();
+"#,
+    )
+    .unwrap();
     let mut lib = String::from("#![deny(warnings)]\n#![allow(dead_code)]\n");
     for (name, code) in &modules {
         lib.push_str(&format!("\npub mod {name} {{\n{code}}}\n"));
@@ -154,16 +211,32 @@ uuid = { version = "1", features = ["serde"] }
         .env("CARGO_TARGET_DIR", dir.join("target"))
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}\n{}\n{lib}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}\n{}\n{lib}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
     // Clippy finds nothing either, when it is installed
     let clippy = Command::new(env!("CARGO"))
-        .args(["clippy", "--offline", "--quiet", "--all-targets", "--", "-D", "warnings"])
+        .args([
+            "clippy",
+            "--offline",
+            "--quiet",
+            "--all-targets",
+            "--",
+            "-D",
+            "warnings",
+        ])
         .current_dir(&dir)
         .env("CARGO_TARGET_DIR", dir.join("target"))
         .output()
         .unwrap();
     let stderr = String::from_utf8_lossy(&clippy.stderr);
-    assert!(clippy.status.success() || stderr.contains("no such command"), "{stderr}");
+    assert!(
+        clippy.status.success() || stderr.contains("no such command"),
+        "{stderr}"
+    );
 }
 
 #[test]
@@ -176,8 +249,15 @@ fn output_of_a_small_model() {
             { "name": "age", "type": "INT16", "constraints": { "min": 0, "nullable": true } }
         ]
     })).unwrap();
-    let code = RustBridge::new(RustBridgeOptions { builder: false, ..Default::default() }).to_target(&model).unwrap();
-    assert_eq!(code, r#"#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+    let code = RustBridge::new(RustBridgeOptions {
+        builder: false,
+        ..Default::default()
+    })
+    .to_target(&model)
+    .unwrap();
+    assert_eq!(
+        code,
+        r#"#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct User {
     pub id: i64,
     /// Login
@@ -202,35 +282,100 @@ impl User {
         errors
     }
 }
-"#);
+"#
+    );
 }
 
 #[test]
 fn errors() {
-    let t = |fields: Value| RustBridge::default().to_target(&Model::from_json(&json!({ "metadata": { "name": "T" }, "fields": fields })).unwrap()).unwrap_err().to_string();
-    assert_eq!(t(json!([{ "name": "a", "type": "MONEY" }])), "Unsupported field type: MONEY for field a");
-    assert!(t(json!([{ "name": "a", "type": "ENUM" }])).contains("ENUM field a requires parameters.values"));
-    assert!(t(json!([{ "name": "a", "type": "UNION", "parameters": { "oneOf": [] } }])).contains("UNION field a requires non-empty parameters.oneOf"));
-    assert!(t(json!([{ "name": "a", "type": "ARRAY" }])).contains("ARRAY field a requires parameters.items with a type"));
-    assert!(t(json!([{ "name": "a", "type": "STRING", "parameters": { "length": "5" } }])).contains("Length of a must be a finite number"));
-    assert!(t(json!([{ "name": "first-name", "type": "TEXT" }])).contains("Field name must be a valid Rust identifier"));
-    assert!(t(json!([{ "name": "a", "type": "TEXT", "constraints": { "maxLength": 3 } }])).contains("Unsupported constraint: maxLength for field a"));
-    assert!(t(json!([{ "name": "a", "type": "TEXT", "constraints": { "nullable": "yes" } }])).contains("Invalid value for nullable constraint of field a"));
-    assert!(t(json!([{ "name": "a", "type": "TEXT", "constraints": { "min": 1 } }])).contains("min and max constraints require a numeric type"));
-    assert!(t(json!([{ "name": "a", "type": "INT32", "constraints": { "max": "9" } }])).contains("Max of a must be a finite number"));
+    let t = |fields: Value| {
+        RustBridge::default()
+            .to_target(
+                &Model::from_json(&json!({ "metadata": { "name": "T" }, "fields": fields }))
+                    .unwrap(),
+            )
+            .unwrap_err()
+            .to_string()
+    };
+    assert_eq!(
+        t(json!([{ "name": "a", "type": "MONEY" }])),
+        "Unsupported field type: MONEY for field a"
+    );
+    assert!(
+        t(json!([{ "name": "a", "type": "ENUM" }]))
+            .contains("ENUM field a requires parameters.values")
+    );
+    assert!(
+        t(json!([{ "name": "a", "type": "UNION", "parameters": { "oneOf": [] } }]))
+            .contains("UNION field a requires non-empty parameters.oneOf")
+    );
+    assert!(
+        t(json!([{ "name": "a", "type": "ARRAY" }]))
+            .contains("ARRAY field a requires parameters.items with a type")
+    );
+    assert!(
+        t(json!([{ "name": "a", "type": "STRING", "parameters": { "length": "5" } }]))
+            .contains("Length of a must be a finite number")
+    );
+    assert!(
+        t(json!([{ "name": "first-name", "type": "TEXT" }]))
+            .contains("Field name must be a valid Rust identifier")
+    );
+    assert!(
+        t(json!([{ "name": "a", "type": "TEXT", "constraints": { "maxLength": 3 } }]))
+            .contains("Unsupported constraint: maxLength for field a")
+    );
+    assert!(
+        t(json!([{ "name": "a", "type": "TEXT", "constraints": { "nullable": "yes" } }]))
+            .contains("Invalid value for nullable constraint of field a")
+    );
+    assert!(
+        t(json!([{ "name": "a", "type": "TEXT", "constraints": { "min": 1 } }]))
+            .contains("min and max constraints require a numeric type")
+    );
+    assert!(
+        t(json!([{ "name": "a", "type": "INT32", "constraints": { "max": "9" } }]))
+            .contains("Max of a must be a finite number")
+    );
     assert!(t(json!([{ "name": "a", "type": "ARRAY", "parameters": { "items": { "type": "TEXT" } }, "constraints": { "regex": "x" } }])).contains("regex constraint is not supported for ARRAY field a"));
-    assert!(t(json!([{ "name": "a", "type": "user_db_model" }])).contains("Unsupported field type"));
+    assert!(
+        t(json!([{ "name": "a", "type": "user_db_model" }])).contains("Unsupported field type")
+    );
     let rule = |rule: Value| {
         RustBridge::default().to_target(&Model::from_json(&json!({ "metadata": { "name": "T" }, "fields": [{ "name": "a", "type": "INT32" }, { "name": "b", "type": "INT64" }],
             "constraints": [{ "name": "c", "type": "check", "rule": rule }] })).unwrap()).unwrap_err().to_string()
     };
-    assert!(rule(json!({ "field": "x", "op": "<", "value": 1 })).contains("Unknown field x in constraint c of T"));
-    assert!(rule(json!({ "field": "a", "op": "<", "value": 1, "otherField": "a" })).contains("exactly one of value or otherField"));
-    assert!(rule(json!({ "field": "a", "op": "<", "otherField": "b" })).contains("different types"));
+    assert!(
+        rule(json!({ "field": "x", "op": "<", "value": 1 }))
+            .contains("Unknown field x in constraint c of T")
+    );
+    assert!(
+        rule(json!({ "field": "a", "op": "<", "value": 1, "otherField": "a" }))
+            .contains("exactly one of value or otherField")
+    );
+    assert!(
+        rule(json!({ "field": "a", "op": "<", "otherField": "b" })).contains("different types")
+    );
     assert!(rule(json!({ "field": "a", "op": "<", "value": "x" })).contains("does not fit"));
     assert!(Model::from_json(&json!({ "metadata": { "name": "T" }, "fields": [], "constraints": [{ "name": "c", "type": "check" }] }))
         .map(|m| RustBridge::default().to_target(&m).unwrap_err().to_string()).unwrap().contains("has no rule"));
-    assert!(RustBridge::default().to_model(&String::new()).unwrap_err().to_string().contains("not supported"));
-    let two = ModelSet::from_json(&[json!({ "metadata": { "name": "A b" }, "fields": [] }), json!({ "metadata": { "name": "AB" }, "fields": [] })]).unwrap();
-    assert!(RustSetBridge::default().to_target(&two).unwrap_err().to_string().contains("would both be the Rust type AB"));
+    assert!(
+        RustBridge::default()
+            .to_model(&String::new())
+            .unwrap_err()
+            .to_string()
+            .contains("not supported")
+    );
+    let two = ModelSet::from_json(&[
+        json!({ "metadata": { "name": "A b" }, "fields": [] }),
+        json!({ "metadata": { "name": "AB" }, "fields": [] }),
+    ])
+    .unwrap();
+    assert!(
+        RustSetBridge::default()
+            .to_target(&two)
+            .unwrap_err()
+            .to_string()
+            .contains("would both be the Rust type AB")
+    );
 }
