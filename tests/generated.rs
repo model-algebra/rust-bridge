@@ -40,9 +40,37 @@ pub fn item() -> Value {
     })
 }
 
+pub fn offer() -> Value {
+    json!({
+        "metadata": { "name": "Offer", "version": "1.0.0" },
+        "fields": [
+            { "name": "age", "type": "RANGE", "parameters": { "items": { "type": "INT16" } } },
+            { "name": "price", "type": "RANGE", "parameters": { "items": { "type": "DECIMAL" } }, "constraints": { "nullable": true } },
+            { "name": "period", "type": "RANGE", "parameters": { "items": { "type": "DATE" } }, "constraints": { "nullable": true } },
+            { "name": "hours", "type": "ARRAY", "parameters": { "items": { "type": "RANGE", "parameters": { "items": { "type": "TIME" } } } } }
+        ]
+    })
+}
+
 const TESTS: &str = r#"
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn ranges() {
+        use super::offer::Offer;
+        let json = json!({
+            "age": { "min": 6, "max": 12 }, "price": null, "period": { "min": "2026-05-01", "max": "2026-05-31" },
+            "hours": [{ "min": "09:00:00", "max": "18:00:00" }]
+        });
+        let offer: Offer = serde_json::from_value(json.clone()).unwrap();
+        assert!(offer.age.contains(&12) && !offer.age.contains(&13));
+        assert!(offer.period.as_ref().unwrap().contains(&"2026-05-31".parse().unwrap()));
+        assert_eq!(serde_json::to_value(&offer).unwrap(), json);
+        let mut invalid = json;
+        invalid["age"]["min"] = json!(13);
+        assert!(serde_json::from_value::<Offer>(invalid).is_err());
+    }
+
     use super::item::*;
     use serde_json::json;
 
@@ -137,6 +165,12 @@ fn generated_code_compiles_and_works() {
     let modules = [
         ("item", RustBridge::default().to_target(&item).unwrap()),
         (
+            "offer",
+            RustBridge::default()
+                .to_target(&Model::from_json(&offer()).unwrap())
+                .unwrap(),
+        ),
+        (
             "string_dates",
             RustBridge::new(RustBridgeOptions {
                 dates: DateTypes::String,
@@ -185,18 +219,22 @@ fn generated_code_compiles_and_works() {
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(
         dir.join("Cargo.toml"),
-        r#"[package]
+        format!(
+            r#"[package]
 name = "generated-check"
 version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-chrono = { version = "0.4", features = ["serde"] }
+chrono = {{ version = "0.4", features = ["serde"] }}
+model-algebra-common = {{ path = "{}/../common-rust" }}
 regex = "1"
-serde = { version = "1", features = ["derive"] }
+serde = {{ version = "1", features = ["derive"] }}
 serde_json = "1"
-uuid = { version = "1", features = ["serde"] }
+uuid = {{ version = "1", features = ["serde"] }}
 "#,
+            env!("CARGO_MANIFEST_DIR")
+        ),
     )
     .unwrap();
     let mut lib = String::from("#![deny(warnings)]\n#![allow(dead_code)]\n");
@@ -312,6 +350,14 @@ fn errors() {
     assert!(
         t(json!([{ "name": "a", "type": "ARRAY" }]))
             .contains("ARRAY field a requires parameters.items with a type")
+    );
+    assert!(
+        t(json!([{ "name": "a", "type": "RANGE", "parameters": { "items": { "type": "TEXT" } } }]))
+            .contains("RANGE field a requires parameters.items with a numeric or date type")
+    );
+    assert!(
+        t(json!([{ "name": "a", "type": "RANGE", "parameters": { "items": { "type": "INT32" } }, "constraints": { "min": 1 } }]))
+            .contains("min and max constraints require a numeric type")
     );
     assert!(
         t(json!([{ "name": "a", "type": "STRING", "parameters": { "length": "5" } }]))

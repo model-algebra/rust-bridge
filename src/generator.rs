@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use model_algebra_common::{Model, Op, Rule, TableConstraintType};
+use model_algebra_common::{Model, Op, RANGE_ITEM_TYPES, Rule, TableConstraintType};
 use regex::Regex;
 use serde_json::{Map, Value};
 
@@ -411,6 +411,26 @@ impl<'a> Generator<'a> {
                 )?;
                 (format!("Vec<{item}>"), Kind::Other)
             }
+            "RANGE" => {
+                let items = params.get("items");
+                let item_type = items
+                    .and_then(|i| i.get("type"))
+                    .and_then(Value::as_str)
+                    .filter(|t| RANGE_ITEM_TYPES.contains(t))
+                    .ok_or_else(|| {
+                        Error::Invalid(format!(
+                            "RANGE field {field} requires parameters.items with a numeric or date type"
+                        ))
+                    })?;
+                let (item, kind) = self.rust_type(item_type, &Map::new(), field, type_name_hint)?;
+                if kind == Kind::DecimalText {
+                    // "10" < "9" as text
+                    return Err(Error::Invalid(format!(
+                        "RANGE field {field} of DECIMAL requires decimals as f64: text has another order"
+                    )));
+                }
+                (format!("{}<{item}>", self.options.range_type), Kind::Other)
+            }
             other => {
                 return Err(Error::Invalid(format!(
                     "Unsupported field type: {other} for field {field}"
@@ -798,6 +818,12 @@ impl<'a> Generator<'a> {
                 .ok_or_else(|| Error::Invalid(format!("Unknown field {name} in {place}")))
         };
         let field = find(&rule.field)?;
+        if field.model_type == "RANGE" {
+            return Err(Error::Invalid(format!(
+                "Rule in {place} cannot compare RANGE field {}",
+                field.name
+            )));
+        }
         if let Some(other) = &rule.other_field {
             let other = find(other)?;
             if other.rust_type != field.rust_type {

@@ -74,6 +74,7 @@ It needs `serde` (derive) and `serde_json`; `chrono` (serde) for dates; `regex` 
 | `UNION` | a generated `#[serde(untagged)]` enum with a variant per type |
 | `OBJECT` | the struct of the referenced model (`Box` for the model itself) |
 | `ARRAY` | `Vec` of the items' type |
+| `RANGE` | `model_algebra_common::Range` of the type of the bounds, or another generic type with `range_type` |
 | `JSON`, `object`, `array` | `serde_json::Value`, `Map`, `Vec<Value>` |
 
 Fields are required unless `nullable: true`, which makes them `Option` (as in typescript-bridge). Field names become
@@ -83,11 +84,11 @@ snake_case with `#[serde(rename)]` to the model name; keywords become raw identi
 
 `STRING` length, `min`/`max` (numeric types), `enum` (for every item of arrays), `regex` (string types) and table
 `check` rules (fields compared with each other or with a value; rules on fields that are null pass). Types enforce the
-rest: integer ranges, ENUM values, valid dates. `primaryKey`, `unique`, `foreignKey`, `identity`, `default` and
+rest: integer ranges, ENUM values, valid dates, bounds of RANGE. `primaryKey`, `unique`, `foreignKey`, `identity`, `default` and
 `required` need other records or the database and are not checked. Unknown constraints, constraints that don't fit
 the field type and rules comparing different types are rejected when generating.
 
-Options: `validate`, `builder`, `builder_suffix`, `dates`, `decimal`, `uuid`, extra `derives`.
+Options: `validate`, `builder`, `builder_suffix`, `dates`, `decimal`, `uuid`, `range_type`, extra `derives`.
 
 ## Tests
 

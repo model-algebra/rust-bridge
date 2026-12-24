@@ -49,6 +49,8 @@ pub struct RustBridgeOptions {
     pub dates: DateTypes,
     pub decimal: DecimalType,
     pub uuid: UuidType,
+    /// Generic type of RANGE fields (default "model_algebra_common::Range"); the generated code needs its crate.
+    pub range_type: String,
     /// Derives added to the generated types, e.g. "Eq" or "utoipa::ToSchema".
     pub derives: Vec<String>,
 }
@@ -62,6 +64,7 @@ impl Default for RustBridgeOptions {
             dates: DateTypes::Chrono,
             decimal: DecimalType::F64,
             uuid: UuidType::String,
+            range_type: "model_algebra_common::Range".into(),
             derives: Vec::new(),
         }
     }
